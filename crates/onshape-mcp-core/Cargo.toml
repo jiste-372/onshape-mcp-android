@@ -1,0 +1,34 @@
+[package]
+name = "onshape-mcp-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure MCP protocol logic for Onshape integration (sans-IO)"
+keywords = ["mcp", "onshape", "cad", "modelcontextprotocol"]
+categories = ["development-tools"]
+
+[dependencies]
+openapi-mcp-core.workspace = true
+base64.workspace = true
+chrono.workspace = true
+http.workspace = true
+onshape-client-core.workspace = true
+openapi-mcp-spec.workspace = true
+onshape-mcp-resources.workspace = true
+# Note: Using default features (base64, macros, server) for full type support.
+# This pulls in tokio as a transitive dep, but core doesn't perform any I/O.
+rmcp.workspace = true
+schemars.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true

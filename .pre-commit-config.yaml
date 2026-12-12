@@ -1,0 +1,117 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-toml
+      - id: check-yaml
+      - id: check-merge-conflict
+
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.53.0
+    hooks:
+      - id: typos
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+
+  - repo: https://github.com/lycheeverse/lychee
+    rev: lychee-v0.24.2
+    hooks:
+      - id: lychee-system
+        args: ["--no-progress", "--config=.lychee.toml"]
+        types: [markdown]
+
+  - repo: https://github.com/Mergifyio/mergify-pre-commit
+    rev: 1.1.0
+    hooks:
+      - id: validate-mergify-config
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        args: [-verbose]
+
+  - repo: https://github.com/mpalmer/action-validator
+    rev: v0.9.0
+    hooks:
+      - id: action-validator
+        # v0.9.0's manifest triggers a Cargo 1.100 warning during installation.
+        language_version: "1.99.1"
+        args: [-v]
+        files: ^\.github/(workflows/.*\.ya?ml|actions/.*/action\.ya?ml)$
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: openapi-overlays
+        name: OpenAPI guidance overlays
+        entry: python scripts/apply-openapi-overlays.py --check
+        language: system
+        files: ^(crates/onshape-mcp-io/onshape-openapi\.json|scripts/(apply-openapi-overlays\.py|openapi-overlays\.json))$
+        pass_filenames: false
+
+      - id: error-enum-generator-cli
+        name: Error enum generator CLI
+        entry: python scripts/test-generate-error-enums-cli.py
+        language: system
+        files: ^scripts/(generate-error-enums|test-generate-error-enums-cli)\.py$
+        pass_filenames: false
+
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --all-targets --all-features -- -D warnings
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: cargo-nextest
+        name: cargo nextest
+        entry: cargo nextest run --all-features
+        language: system
+        types: [rust]
+        pass_filenames: false
+        stages: [manual]
+
+      - id: cargo-deny
+        name: cargo deny
+        entry: cargo deny check
+        language: system
+        pass_filenames: false
+        stages: [manual]
+
+      - id: mise-lock
+        name: mise lock
+        entry: mise install --locked --dry-run
+        language: system
+        files: (^mise\.toml$|^mise\.lock$)
+        pass_filenames: false
+
+      - id: mdbook-build
+        name: mdbook build
+        entry: mise exec -- mdbook build docs
+        language: system
+        files: ^docs/
+        pass_filenames: false
+
+      - id: sync-versions
+        name: sync versions
+        entry: node scripts/sync-versions.js
+        language: system
+        files: ^(Cargo\.toml|npm/.*/package\.json|npm/.*/package-lock\.json)$
+        pass_filenames: false

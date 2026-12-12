@@ -1,0 +1,202 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: ["**"]
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-{1}', github.workflow_ref, github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  mise:
+    name: Mise
+    uses: ./.github/workflows/reflow-mise.yml
+
+  mise-warmup:
+    name: Mise warmup
+    uses: ./.github/workflows/reflow-mise-warmup.yml
+
+  pre-commit:
+    name: Pre-commit
+    needs: mise-warmup
+    uses: ./.github/workflows/reflow-pre-commit.yml
+
+  rust:
+    name: Rust
+    needs: mise-warmup
+    uses: ./.github/workflows/reflow-rust.yml
+    secrets: inherit
+
+  coverage:
+    name: Coverage
+    needs: mise-warmup
+    uses: ./.github/workflows/reflow-coverage.yml
+    permissions:
+      id-token: write
+
+  npm:
+    name: npm
+    needs: mise-warmup
+    uses: ./.github/workflows/reflow-npm.yml
+    permissions:
+      id-token: write
+
+  version:
+    name: Version
+    uses: ./.github/workflows/reflow-release-version.yml
+    with:
+      git-tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+  build:
+    name: Build
+    uses: ./.github/workflows/reflow-release-build.yml
+
+  error-enums:
+    name: Error enums
+    needs: mise-warmup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5
+
+      - run: python scripts/apply-openapi-overlays.py --check
+
+      - run: python scripts/test-generate-error-enums-cli.py
+
+      - run: python scripts/generate-error-enums.py --check
+
+  checks:
+    name: checks
+    if: ${{ !cancelled() }}
+    needs: [mise, mise-warmup, pre-commit, rust, coverage, npm, error-enums]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}
+
+  tag-release:
+    name: Tag release
+    if: github.ref == 'refs/heads/main'
+    needs: [checks]
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    uses: ./.github/workflows/reflow-tag-release.yml
+    secrets: inherit
+
+  post-release:
+    name: Post-release PR
+    if: github.ref == 'refs/heads/main' && needs.tag-release.outputs.tagged == 'true'
+    needs: [tag-release]
+    uses: ./.github/workflows/reflow-post-release.yml
+    secrets: inherit
+
+  release-config:
+    name: Release config
+    needs: [version]
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.config.outputs.publish }}
+      npm-version: ${{ steps.config.outputs.npm-version }}
+      npm-dist-tag: ${{ steps.config.outputs.npm-dist-tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Configure release pipeline
+        id: config
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            {
+              echo "publish=true"
+              echo "npm-version=$VERSION"
+              echo "npm-dist-tag=latest"
+            } >> "$GITHUB_OUTPUT"
+            echo "Mode: publish (tag push)"
+          else
+            staging=$(.github/scripts/compute-staging-version.sh \
+              "$VERSION" "$REF_NAME" "$SHA" "$RUN_ID")
+            {
+              echo "publish=false"
+              echo "npm-version=$staging"
+              echo "npm-dist-tag=staging"
+            } >> "$GITHUB_OUTPUT"
+            echo "Mode: validate (staging)"
+            echo "Staging version: $staging"
+          fi
+
+  release-npm:
+    name: Release npm
+    needs: [release-config, version, build, checks]
+    uses: ./.github/workflows/reflow-release-npm.yml
+    permissions:
+      id-token: write
+    secrets: inherit
+    with:
+      version: ${{ needs.release-config.outputs.npm-version }}
+      binary-version: ${{ needs.version.outputs.version }}
+      dist-tag: ${{ needs.release-config.outputs.npm-dist-tag }}
+      publish: ${{ needs.release-config.outputs.publish == 'true' }}
+
+  cargo-publish:
+    name: Publish crates
+    needs: [release-config, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+        with:
+          toolchain: stable
+
+      - name: Validate crate packaging
+        run: cargo package --workspace
+
+      - name: Authenticate with crates.io
+        if: needs.release-config.outputs.publish == 'true'
+        id: crates-auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish all workspace crates
+        if: needs.release-config.outputs.publish == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
+        run: .github/scripts/cargo-publish-workspace.sh
+
+  publish-release:
+    name: GitHub Release
+    needs: [release-config, version, build, release-npm, cargo-publish]
+    uses: ./.github/workflows/reflow-publish-release.yml
+    permissions:
+      contents: write
+    with:
+      publish: ${{ needs.release-config.outputs.publish == 'true' }}
+      version: ${{ needs.version.outputs.version }}
+
+  all:
+    name: all
+    if: ${{ !cancelled() }}
+    needs: [checks, tag-release, post-release, release-npm, cargo-publish, publish-release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # release/v1
+        with:
+          allowed-skips: tag-release, post-release
+          jobs: ${{ toJSON(needs) }}

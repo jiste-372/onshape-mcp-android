@@ -1,0 +1,49 @@
+[package]
+name = "onshape-mcp-io"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "I/O layer for Onshape MCP server (transport, async runtime)"
+keywords = ["mcp", "onshape", "cad", "modelcontextprotocol"]
+categories = ["development-tools"]
+
+[dependencies]
+openapi-mcp-io.workspace = true
+axum.workspace = true
+chrono.workspace = true
+dirs.workspace = true
+figment.workspace = true
+http.workspace = true
+notify.workspace = true
+oauth2.workspace = true
+oauth2-reqwest.workspace = true
+onshape-client-core.workspace = true
+onshape-client-io.workspace = true
+openapi-mcp-spec.workspace = true
+onshape-mcp-core.workspace = true
+onshape-mcp-resources.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io", "transport-streamable-http-server"] }
+base64.workspace = true
+secrecy.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+tokio-util.workspace = true
+tower-http.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+toml.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "onshape-client-io"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "HTTP client for the Onshape API (reqwest-based I/O layer)"
+keywords = ["onshape", "cad", "api", "http"]
+categories = ["api-bindings"]
+
+[dependencies]
+oauth2.workspace = true
+onshape-client-core.workspace = true
+http.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "=1.0.11"
