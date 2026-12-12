@@ -23,7 +23,6 @@ use reqwest::Client;
 use secrecy::ExposeSecret;
 
 /// Builds an HTTP client with Mozilla roots on Android/Termux.
-#[must_use]
 pub fn http_client_builder() -> reqwest::ClientBuilder {
     let builder = reqwest::Client::builder();
 
@@ -239,7 +238,7 @@ impl OnshapeClient {
             Some(RequestBody::Json(value)) => {
                 // Serialize manually instead of using
                 // `reqwest::RequestBuilder::json()` so caller-provided request
-                // metadata remains authoritative.  Normalize the spec media
+                // metadata remains authoritative. Normalize the spec media
                 // type before sending it because Onshape's OpenAPI uses
                 // server-side parameters such as JAX-RS `qs`.
                 let content_type = request
@@ -253,7 +252,7 @@ impl OnshapeClient {
                 builder = builder.header(CONTENT_TYPE, content_type).body(serialized);
             }
             Some(RequestBody::Multipart(multipart)) => {
-                // Build a multipart/form-data request.  `reqwest` sets the
+                // Build a multipart/form-data request. `reqwest` sets the
                 // Content-Type header (with boundary) automatically when
                 // `.multipart()` is used — we must NOT set it manually.
                 let mut form = reqwest::multipart::Form::new();
