@@ -138,9 +138,9 @@ function checkCargoLock() {
   try {
     const [cmd, args] =
       process.platform === "win32"
-        ? ["cmd.exe", ["/c", "cargo", "update", "--workspace", "--locked"]]
-        : ["cargo", ["update", "--workspace", "--locked"]];
-    execFileSync(cmd, args, { cwd: ROOT, stdio: "pipe" });
+        ? ["cmd.exe", ["/c", "cargo", "metadata", "--locked", "--format-version", "1"]]
+        : ["cargo", ["metadata", "--locked", "--format-version", "1"]];
+    execFileSync(cmd, args, { cwd: ROOT, stdio: "pipe", maxBuffer: 50 * 1024 * 1024 });
     return []; // no mismatches
   } catch (err) {
     const stderr = err?.stderr?.toString()?.trim();
@@ -159,7 +159,7 @@ function updateCargoLock() {
       process.platform === "win32"
         ? ["cmd.exe", ["/c", "cargo", "update", "--workspace"]]
         : ["cargo", ["update", "--workspace"]];
-    execFileSync(cmd, args, { cwd: ROOT, stdio: "pipe" });
+    execFileSync(cmd, args, { cwd: ROOT, stdio: "pipe", maxBuffer: 50 * 1024 * 1024 });
     console.log("UPDATED: Cargo.lock");
     return true;
   } catch (err) {
