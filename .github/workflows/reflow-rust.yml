@@ -118,7 +118,7 @@ jobs:
         run: |
           TARGET="${{ matrix.arch.matrix == 'arm' && 'aarch64' || 'x86_64' }}-unknown-linux-musl"
           .github/scripts/test-verify-static-linking.sh "$TARGET"
-          cargo nextest archive --target "$TARGET" --all-features --archive-file target/nextest-archive.tar.zst
+          cargo nextest archive --locked --target "$TARGET" --all-features --archive-file target/nextest-archive.tar.zst
           cargo nextest list --locked --target "$TARGET" --all-features --list-type binaries-only --message-format json > target/nextest-binaries.json
 
       # Linux: Verify binaries are statically linked
@@ -129,7 +129,7 @@ jobs:
       # Non-Linux: Native build
       - name: Build and archive tests
         if: matrix.os.matrix != 'linux'
-        run: cargo nextest archive --all-features --archive-file target/nextest-archive.tar.zst
+        run: cargo nextest archive --locked --all-features --archive-file target/nextest-archive.tar.zst
 
       - name: Upload test archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
